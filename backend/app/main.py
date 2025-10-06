@@ -1,0 +1,17 @@
+# backend/app/main.py
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.routes.transactions import router as transactions_router
+
+app = FastAPI(title="Financial Planner API - Phase B (LLM Enrichment)")
+
+# CORS for Next.js dev server
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(transactions_router)

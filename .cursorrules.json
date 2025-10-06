@@ -1,0 +1,68 @@
+{
+    "rules": [
+      {
+        "pattern": "**/*.py",
+        "description": "Python backend rules for FastAPI project",
+        "instructions": [
+          "Follow Python best practices (PEP8).",
+          "Use FastAPI for API endpoints with proper async/await syntax.",
+          "Use pydantic models for request/response validation.",
+          "Use type hints everywhere.",
+          "Organize project in clean structure: app/main.py, app/routers, app/models, app/schemas, app/services.",
+          "Never include sensitive data like API keys or secrets in code.",
+          "When adding dependencies, prefer uvicorn for running and httpx or requests for HTTP calls.",
+          "Use environment variables via python-dotenv for config management.",
+          "If database is used, prefer SQLAlchemy or Tortoise ORM."
+        ]
+      },
+      {
+        "pattern": "**/pages/**/*.tsx",
+        "description": "Next.js frontend pages",
+        "instructions": [
+          "Use functional React components with TypeScript.",
+          "Follow Next.js 14+ app routing conventions if applicable.",
+          "Use Tailwind CSS for styling.",
+          "Prefer server components unless client interactivity is required.",
+          "Fetch backend data via FastAPI endpoints (using axios or fetch).",
+          "Ensure UI is responsive and mobile-friendly.",
+          "Use clean semantic HTML and meaningful component naming.",
+          "Do not include hardcoded API URLs; use environment variables (NEXT_PUBLIC_API_URL)."
+        ]
+      },
+      {
+        "pattern": "**/components/**/*.tsx",
+        "description": "Reusable React components for Next.js",
+        "instructions": [
+          "Keep components small, reusable, and isolated.",
+          "Use props with TypeScript interfaces for type safety.",
+          "Apply Tailwind for design consistency.",
+          "Avoid inline styles unless dynamic.",
+          "Follow accessible HTML (aria-labels, alt tags, etc.).",
+          "Use framer-motion or shadcn/ui for smooth animations and consistent UI."
+        ]
+      },
+      {
+        "pattern": "**/*.ts",
+        "description": "General TypeScript rules",
+        "instructions": [
+          "Always define types and interfaces explicitly.",
+          "Use ES6+ syntax.",
+          "Avoid 'any' type unless absolutely required.",
+          "Follow SOLID principles when structuring code."
+        ]
+      },
+      {
+        "pattern": "**/*",
+        "description": "General project-wide rules",
+        "instructions": [
+          "Maintain a clear separation between frontend (Next.js) and backend (FastAPI).",
+          "Use RESTful APIs with consistent naming conventions.",
+          "Always keep code DRY (Don’t Repeat Yourself).",
+          "Prefer descriptive commit messages.",
+          "Add minimal but meaningful comments for complex logic.",
+          "Ensure cross-origin (CORS) configuration between frontend and backend when needed."
+        ]
+      }
+    ]
+  }
+  
