@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes.transactions import router as transactions_router
 
-app = FastAPI(title="Financial Planner API - Phase B (LLM Enrichment)")
+app = FastAPI(title="Financial Planner API - Phase C (AI Insights & Enhanced Exports)")
 
 # CORS for Next.js dev server
 app.add_middleware(

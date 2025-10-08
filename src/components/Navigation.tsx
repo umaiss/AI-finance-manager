@@ -8,7 +8,8 @@ import {
     Upload,
     BarChart3,
     DollarSign,
-    ArrowLeft
+    ArrowLeft,
+    Activity
 } from "lucide-react";
 
 export default function Navigation() {
@@ -19,6 +20,7 @@ export default function Navigation() {
         { path: "/", label: "Home", icon: <Home className="w-4 h-4" /> },
         { path: "/upload", label: "Upload", icon: <Upload className="w-4 h-4" /> },
         { path: "/analyze", label: "Analysis", icon: <BarChart3 className="w-4 h-4" /> },
+        { path: "/metrics", label: "Metrics", icon: <Activity className="w-4 h-4" /> },
     ];
 
     return (
@@ -50,8 +52,8 @@ export default function Navigation() {
                                 variant={pathname === item.path ? "default" : "ghost"}
                                 size="sm"
                                 className={`flex items-center gap-2 ${pathname === item.path
-                                        ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
-                                        : "text-gray-600 hover:text-indigo-600 hover:bg-indigo-50"
+                                    ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
+                                    : "text-gray-600 hover:text-indigo-600 hover:bg-indigo-50"
                                     }`}
                                 onClick={() => router.push(item.path)}
                             >
@@ -84,8 +86,8 @@ export default function Navigation() {
                                 variant={pathname === item.path ? "default" : "outline"}
                                 size="sm"
                                 className={`flex-1 flex items-center gap-2 ${pathname === item.path
-                                        ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
-                                        : ""
+                                    ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
+                                    : ""
                                     }`}
                                 onClick={() => router.push(item.path)}
                             >

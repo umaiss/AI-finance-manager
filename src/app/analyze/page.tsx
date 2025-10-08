@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import CategoryChart from "@/components/CategoryChart";
 import DataTable from "@/components/DataTable";
+import InsightsPanel from "@/components/InsightsPanel";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 
@@ -31,6 +32,8 @@ export default function AnalyzePage() {
     const [error, setError] = useState<string | null>(null);
     const [analysisComplete, setAnalysisComplete] = useState(false);
     const [llmStats, setLLMStats] = useState<any>(null);
+    const [insights, setInsights] = useState<any>(null);
+    const [insightsLoading, setInsightsLoading] = useState(false);
     const router = useRouter();
 
     const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -74,6 +77,7 @@ export default function AnalyzePage() {
                 setRows(json.data);
                 setSummary(json.summary);
                 setLLMStats(json.stats);
+                setInsights(json.insights || null);
                 setAnalysisComplete(true);
             } catch (err: any) {
                 setError(err.message);
@@ -85,15 +89,15 @@ export default function AnalyzePage() {
 
     const downloadCSV = () => {
         const csvRows = [
-            ["date", "description", "amount", "currency", "category"],
-            ...rows.map((r) => [r.date, r.description, r.amount, r.currency, r.category]),
+            ["date", "description", "amount", "currency", "category", "rationale"],
+            ...rows.map((r) => [r.date, r.description, r.amount, r.currency, r.category || "", r.rationale || ""]),
         ];
         const csv = csvRows.map((r) => r.join(",")).join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "transactions_categorized.csv";
+        a.download = "transactions_categorized_with_insights.csv";
         a.click();
         URL.revokeObjectURL(url);
     };
@@ -352,6 +356,19 @@ export default function AnalyzePage() {
                             </Card>
                         </motion.div>
 
+                        {/* AI Insights Section */}
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.9 }}
+                        >
+                            <InsightsPanel
+                                insights={insights}
+                                loading={insightsLoading}
+                                error={null}
+                            />
+                        </motion.div>
+
                         {/* Data Table Section */}
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
@@ -370,7 +387,7 @@ export default function AnalyzePage() {
                                             className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
                                         >
                                             <Download className="w-4 h-4 mr-2" />
-                                            Export CSV
+                                            Export Enhanced CSV
                                         </Button>
                                     </div>
                                 </CardHeader>

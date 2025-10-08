@@ -3,6 +3,7 @@ import re
 import pandas as pd
 from typing import Dict, List, Optional, Tuple
 from app.services.llm_categorizer import categorize_with_llm, Transaction, LLMCategorizationResult
+from app.services.insights_generator import generate_financial_insights, TransactionSummary, SpendingInsights
 
 # Define rules mapping (regex pattern -> category)
 RULES = {
@@ -45,23 +46,25 @@ def categorize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def categorize_with_llm_enrichment(
+def categorize_with_llm_enrichment_and_insights(
     df: pd.DataFrame, 
     provider_name: str = "OpenAI", 
     model: str = "gpt-3.5-turbo",
-    use_llm: bool = True
-) -> Tuple[pd.DataFrame, Dict[str, int]]:
+    use_llm: bool = True,
+    generate_insights: bool = True
+) -> Tuple[pd.DataFrame, Dict[str, int], Optional[SpendingInsights]]:
     """
-    Enhanced categorization with LLM enrichment for unknown transactions.
+    Enhanced categorization with LLM enrichment and AI-generated insights.
     
     Args:
         df: DataFrame with transaction data
         provider_name: LLM provider name
         model: LLM model name
         use_llm: Whether to use LLM for unknown transactions
+        generate_insights: Whether to generate AI insights
     
     Returns:
-        Tuple of (categorized_df, summary_dict)
+        Tuple of (categorized_df, summary_dict, insights)
     """
     # First, apply rule-based categorization
     df_categorized = categorize_dataframe(df)
@@ -75,7 +78,27 @@ def categorize_with_llm_enrichment(
         df_categorized.loc[df_categorized["category"] == "Miscellaneous", "rationale"] = "Rule-based categorization"
         
         summary = df_categorized.groupby("category")["amount"].sum().to_dict()
-        return df_categorized, summary
+        
+        # Generate insights if requested
+        insights = None
+        if generate_insights:
+            try:
+                transactions = [
+                    TransactionSummary(
+                        date=str(row["date"]),
+                        description=str(row["description"]),
+                        amount=float(row["amount"]),
+                        currency=str(row["currency"]),
+                        category=str(row["category"]),
+                        rationale=str(row["rationale"])
+                    )
+                    for _, row in df_categorized.iterrows()
+                ]
+                insights = generate_financial_insights(transactions, summary, provider_name, model)
+            except Exception as e:
+                print(f"Failed to generate insights: {e}")
+        
+        return df_categorized, summary, insights
     
     # Find unknown transactions
     unknown_mask = df_categorized["category"] == "Unknown"
@@ -84,7 +107,27 @@ def categorize_with_llm_enrichment(
     if len(unknown_transactions) == 0:
         # No unknown transactions, return rule-based results
         summary = df_categorized.groupby("category")["amount"].sum().to_dict()
-        return df_categorized, summary
+        
+        # Generate insights if requested
+        insights = None
+        if generate_insights:
+            try:
+                transactions = [
+                    TransactionSummary(
+                        date=str(row["date"]),
+                        description=str(row["description"]),
+                        amount=float(row["amount"]),
+                        currency=str(row["currency"]),
+                        category=str(row["category"]),
+                        rationale=str(row["rationale"])
+                    )
+                    for _, row in df_categorized.iterrows()
+                ]
+                insights = generate_financial_insights(transactions, summary, provider_name, model)
+            except Exception as e:
+                print(f"Failed to generate insights: {e}")
+        
+        return df_categorized, summary, insights
     
     try:
         # Convert unknown transactions to Transaction objects
@@ -124,7 +167,26 @@ def categorize_with_llm_enrichment(
     # Generate summary
     summary = df_categorized.groupby("category")["amount"].sum().to_dict()
     
-    return df_categorized, summary
+    # Generate insights if requested
+    insights = None
+    if generate_insights:
+        try:
+            transactions = [
+                TransactionSummary(
+                    date=str(row["date"]),
+                    description=str(row["description"]),
+                    amount=float(row["amount"]),
+                    currency=str(row["currency"]),
+                    category=str(row["category"]),
+                    rationale=str(row["rationale"])
+                )
+                for _, row in df_categorized.iterrows()
+            ]
+            insights = generate_financial_insights(transactions, summary, provider_name, model)
+        except Exception as e:
+            print(f"Failed to generate insights: {e}")
+    
+    return df_categorized, summary, insights
 
 
 def get_categorization_stats(df: pd.DataFrame) -> Dict[str, int]:

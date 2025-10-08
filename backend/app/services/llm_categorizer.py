@@ -6,6 +6,8 @@ import httpx
 from pydantic import BaseModel
 
 from app.services.llm_config import get_provider_config, get_api_key, WHITELIST_CATEGORIES
+from app.services.metrics_service import metrics_service
+from app.services.cost_controller import cost_controller
 
 logger = logging.getLogger(__name__)
 
@@ -261,14 +263,26 @@ The confidence should be a number between 0 and 1 indicating how certain you are
         )
 
     def categorize_transactions(self, transactions: List[Transaction], max_retries: int = 3) -> List[LLMCategorizationResult]:
-        """Categorize a list of transactions using LLM."""
+        """Categorize a list of transactions using LLM with metrics tracking."""
         if not transactions:
             return []
+        
+        # Estimate tokens and cost before making API calls
+        token_estimate = cost_controller.estimate_tokens_for_categorization(
+            [{"description": t.description, "amount": t.amount, "date": t.date, "currency": t.currency} for t in transactions],
+            self.provider_name,
+            self.model
+        )
+        
+        logger.info(f"Estimated tokens for categorization: {token_estimate.total_tokens} "
+                   f"(cost: ${token_estimate.estimated_cost_usd:.4f}, confidence: {token_estimate.confidence:.2f})")
         
         system_prompt = self._create_system_prompt()
         user_message = self._create_user_message(transactions)
         
         for attempt in range(max_retries):
+            api_start_time = metrics_service.start_api_timer()
+            
             try:
                 logger.info(f"LLM categorization attempt {attempt + 1}/{max_retries}")
                 logger.info(f"System prompt: {system_prompt[:200]}...")
@@ -294,11 +308,47 @@ The confidence should be a number between 0 and 1 indicating how certain you are
                 # Apply guardrails
                 results = [self._apply_guardrails(cat) for cat in parsed_response]
                 
+                # Record successful API call metrics
+                metrics_service.record_api_call(
+                    provider=self.provider_name,
+                    model=self.model,
+                    start_time=api_start_time,
+                    success=True,
+                    tokens_sent=token_estimate.input_tokens,
+                    tokens_received=token_estimate.output_tokens,
+                    estimated_cost_usd=token_estimate.estimated_cost_usd
+                )
+                
                 logger.info(f"Successfully categorized {len(transactions)} transactions")
                 return results
                 
             except Exception as e:
                 logger.error(f"Attempt {attempt + 1} failed: {e}")
+                
+                # Record failed API call metrics
+                metrics_service.record_api_call(
+                    provider=self.provider_name,
+                    model=self.model,
+                    start_time=api_start_time,
+                    success=False,
+                    tokens_sent=token_estimate.input_tokens,
+                    tokens_received=0,
+                    estimated_cost_usd=0.0
+                )
+                
+                # Log error with safe context
+                metrics_service.log_error(
+                    "llm_categorization_error",
+                    f"LLM categorization attempt {attempt + 1} failed: {e}",
+                    {
+                        "provider": self.provider_name,
+                        "model": self.model,
+                        "transaction_count": len(transactions),
+                        "attempt": attempt + 1,
+                        "max_retries": max_retries
+                    }
+                )
+                
                 if attempt == max_retries - 1:
                     # Last attempt failed, return default categorizations
                     logger.error("All LLM categorization attempts failed, using defaults")
