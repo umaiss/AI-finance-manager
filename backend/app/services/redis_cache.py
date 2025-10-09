@@ -3,6 +3,7 @@ import json
 import logging
 import hashlib
 import re
+import os
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
 import redis
@@ -37,7 +38,22 @@ class MerchantCache:
     """Redis-based cache for merchant categorizations."""
     
     def __init__(self, config: Optional[CacheConfig] = None):
-        self.config = config or CacheConfig()
+        # Use environment variables for Docker compatibility
+        redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
+        if redis_url.startswith("redis://"):
+            # Parse Redis URL
+            redis_url = redis_url.replace("redis://", "")
+            if ":" in redis_url:
+                host, port = redis_url.split(":")
+                port = int(port)
+            else:
+                host = redis_url
+                port = 6379
+        else:
+            host = os.getenv("REDIS_HOST", "localhost")
+            port = int(os.getenv("REDIS_PORT", "6379"))
+        
+        self.config = config or CacheConfig(host=host, port=port)
         self.redis_client = None
         self.stats = CacheStats()
         self._connect()

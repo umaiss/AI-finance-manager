@@ -14,4 +14,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Docker containers."""
+    return {"status": "healthy", "service": "finance-backend"}
+
 app.include_router(transactions_router)
