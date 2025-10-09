@@ -75,7 +75,7 @@ def categorize_with_llm_enrichment_and_insights(
     if not use_llm:
         # If LLM is disabled, map all Unknown to Miscellaneous
         df_categorized.loc[df_categorized["category"] == "Unknown", "category"] = "Miscellaneous"
-        df_categorized.loc[df_categorized["category"] == "Miscellaneous", "rationale"] = "Rule-based categorization"
+        df_categorized.loc[df_categorized["category"] == "Miscellaneous", "rationale"] = "Rule-based categorization (LLM disabled)"
         
         summary = df_categorized.groupby("category")["amount"].sum().to_dict()
         
@@ -105,7 +105,9 @@ def categorize_with_llm_enrichment_and_insights(
     unknown_transactions = df_categorized[unknown_mask]
     
     if len(unknown_transactions) == 0:
-        # No unknown transactions, return rule-based results
+        # No unknown transactions, add rationale for rule-based categorizations
+        df_categorized.loc[df_categorized["rationale"] == "", "rationale"] = "Rule-based categorization"
+        
         summary = df_categorized.groupby("category")["amount"].sum().to_dict()
         
         # Generate insights if requested
@@ -154,8 +156,8 @@ def categorize_with_llm_enrichment_and_insights(
             df_categorized.at[idx, "category"] = result.category
             df_categorized.at[idx, "rationale"] = result.rationale
         
-        # Add rationale for rule-based categorizations
-        rule_based_mask = df_categorized["category"] != "Unknown"
+        # Add rationale for rule-based categorizations (only those that weren't processed by LLM)
+        rule_based_mask = (df_categorized["category"] != "Unknown") & (df_categorized["rationale"] == "")
         df_categorized.loc[rule_based_mask, "rationale"] = "Rule-based categorization"
         
     except Exception as e:

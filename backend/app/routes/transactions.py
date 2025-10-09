@@ -6,12 +6,14 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import logging
+from datetime import datetime, timezone
 
 from app.services.categorizer import categorize_with_llm_enrichment_and_insights, get_categorization_stats
 from app.services.llm_config import get_available_providers
 from app.utils.csv_parser import parse_and_validate_csv
 from app.services.metrics_service import metrics_service
 from app.services.cost_controller import cost_controller
+from app.services.redis_cache import merchant_cache
 
 logger = logging.getLogger(__name__)
 
@@ -369,3 +371,88 @@ async def health_check():
             "status": "unhealthy",
             "error": str(e)
         }, status_code=500)
+
+
+@router.get("/cache/stats")
+async def get_cache_stats():
+    """
+    Get Redis cache statistics and information.
+    """
+    try:
+        cache_stats = merchant_cache.get_cache_stats()
+        cache_info = merchant_cache.get_cache_info()
+        
+        return JSONResponse({
+            "cache_stats": cache_stats,
+            "cache_info": cache_info,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+    except Exception as e:
+        logger.error(f"Failed to get cache stats: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve cache stats: {e}")
+
+
+@router.post("/cache/clear")
+async def clear_cache(pattern: str = "*"):
+    """
+    Clear Redis cache entries matching pattern.
+    """
+    try:
+        success = merchant_cache.clear_cache(pattern)
+        if success:
+            return JSONResponse({"message": f"Cache cleared successfully for pattern: {pattern}"})
+        else:
+            raise HTTPException(status_code=500, detail="Failed to clear cache")
+    except Exception as e:
+        logger.error(f"Failed to clear cache: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to clear cache: {e}")
+
+
+@router.post("/cache/warm-up")
+async def warm_up_cache():
+    """
+    Warm up cache with common merchant categorizations.
+    """
+    try:
+        # Common merchant patterns for warm-up
+        common_merchants = [
+            {"description": "STARBUCKS COFFEE", "category": "Food & Dining", "rationale": "Coffee shop chain"},
+            {"description": "MCDONALD'S", "category": "Food & Dining", "rationale": "Fast food restaurant"},
+            {"description": "SHELL GAS STATION", "category": "Transportation", "rationale": "Gas station"},
+            {"description": "UBER RIDE", "category": "Transportation", "rationale": "Ride sharing service"},
+            {"description": "NETFLIX SUBSCRIPTION", "category": "Entertainment", "rationale": "Streaming service"},
+            {"description": "AMAZON PURCHASE", "category": "Shopping", "rationale": "Online retailer"},
+            {"description": "WALMART STORE", "category": "Shopping", "rationale": "Retail store"},
+            {"description": "CVS PHARMACY", "category": "Healthcare", "rationale": "Pharmacy chain"},
+            {"description": "ELECTRIC BILL", "category": "Utilities", "rationale": "Utility payment"},
+            {"description": "INSURANCE PREMIUM", "category": "Insurance", "rationale": "Insurance payment"}
+        ]
+        
+        warmed_count = merchant_cache.warm_up_cache(common_merchants)
+        
+        return JSONResponse({
+            "message": f"Cache warmed up successfully",
+            "merchants_cached": warmed_count,
+            "total_attempted": len(common_merchants)
+        })
+    except Exception as e:
+        logger.error(f"Failed to warm up cache: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to warm up cache: {e}")
+
+
+@router.get("/cache/data")
+async def get_cached_data():
+    """
+    Get all cached merchant data from Redis.
+    """
+    try:
+        cached_data = merchant_cache.get_all_cached_data()
+        
+        return JSONResponse({
+            "cached_merchants": cached_data,
+            "total_cached": len(cached_data),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+    except Exception as e:
+        logger.error(f"Failed to get cached data: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve cached data: {e}")

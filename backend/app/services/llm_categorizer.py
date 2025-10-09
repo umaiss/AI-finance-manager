@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.services.llm_config import get_provider_config, get_api_key, WHITELIST_CATEGORIES
 from app.services.metrics_service import metrics_service
 from app.services.cost_controller import cost_controller
+from app.services.redis_cache import merchant_cache
 
 logger = logging.getLogger(__name__)
 
@@ -263,10 +264,79 @@ The confidence should be a number between 0 and 1 indicating how certain you are
         )
 
     def categorize_transactions(self, transactions: List[Transaction], max_retries: int = 3) -> List[LLMCategorizationResult]:
-        """Categorize a list of transactions using LLM with metrics tracking."""
+        """Categorize a list of transactions using LLM with Redis caching."""
         if not transactions:
             return []
         
+        # Check cache first for each transaction
+        cached_results = []
+        uncached_transactions = []
+        uncached_indices = []
+        
+        for i, transaction in enumerate(transactions):
+            cached_category = merchant_cache.get_merchant_category(transaction.description)
+            if cached_category:
+                cached_results.append(LLMCategorizationResult(
+                    category=cached_category["category"],
+                    rationale=f"Cached: {cached_category['rationale']}",
+                    confidence=cached_category.get("confidence", 0.9)
+                ))
+                logger.debug(f"Using cached category for: {transaction.description[:50]}...")
+            else:
+                cached_results.append(None)  # Placeholder
+                uncached_transactions.append(transaction)
+                uncached_indices.append(i)
+        
+        # If all transactions are cached, return cached results
+        if not uncached_transactions:
+            logger.info(f"All {len(transactions)} transactions found in cache")
+            return cached_results
+        
+        logger.info(f"Found {len(cached_results) - len(uncached_transactions)} cached, "
+                   f"{len(uncached_transactions)} need LLM processing")
+        
+        # Process uncached transactions with LLM
+        llm_results = []
+        if uncached_transactions:
+            llm_results = self._process_with_llm(uncached_transactions, max_retries)
+        
+        # Merge cached and LLM results
+        final_results = []
+        llm_index = 0
+        
+        for i, result in enumerate(cached_results):
+            if result is not None:
+                # Use cached result
+                final_results.append(result)
+            else:
+                # Use LLM result
+                if llm_index < len(llm_results):
+                    llm_result = llm_results[llm_index]
+                    final_results.append(llm_result)
+                    
+                    # Cache the LLM result for future use
+                    merchant_cache.set_merchant_category(
+                        uncached_transactions[llm_index].description,
+                        llm_result.category,
+                        llm_result.rationale,
+                        llm_result.confidence or 0.0,
+                        self.provider_name,
+                        self.model
+                    )
+                    
+                    llm_index += 1
+                else:
+                    # Fallback
+                    final_results.append(LLMCategorizationResult(
+                        category="Miscellaneous",
+                        rationale="No categorization available",
+                        confidence=0.0
+                    ))
+        
+        return final_results
+    
+    def _process_with_llm(self, transactions: List[Transaction], max_retries: int) -> List[LLMCategorizationResult]:
+        """Process transactions with LLM (internal method)."""
         # Estimate tokens and cost before making API calls
         token_estimate = cost_controller.estimate_tokens_for_categorization(
             [{"description": t.description, "amount": t.amount, "date": t.date, "currency": t.currency} for t in transactions],
@@ -274,7 +344,7 @@ The confidence should be a number between 0 and 1 indicating how certain you are
             self.model
         )
         
-        logger.info(f"Estimated tokens for categorization: {token_estimate.total_tokens} "
+        logger.info(f"Estimated tokens for LLM categorization: {token_estimate.total_tokens} "
                    f"(cost: ${token_estimate.estimated_cost_usd:.4f}, confidence: {token_estimate.confidence:.2f})")
         
         system_prompt = self._create_system_prompt()
@@ -319,7 +389,7 @@ The confidence should be a number between 0 and 1 indicating how certain you are
                     estimated_cost_usd=token_estimate.estimated_cost_usd
                 )
                 
-                logger.info(f"Successfully categorized {len(transactions)} transactions")
+                logger.info(f"Successfully categorized {len(transactions)} transactions with LLM")
                 return results
                 
             except Exception as e:

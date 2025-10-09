@@ -37,6 +37,16 @@ class APIMetrics:
     estimated_cost_usd: float = 0.0
 
 @dataclass
+class CacheMetrics:
+    """Metrics for cache operations."""
+    hits: int = 0
+    misses: int = 0
+    sets: int = 0
+    deletes: int = 0
+    errors: int = 0
+    hit_rate: float = 0.0
+
+@dataclass
 class SystemMetrics:
     """Overall system metrics."""
     total_requests: int = 0
@@ -54,6 +64,7 @@ class MetricsService:
         self._processing_metrics = ProcessingMetrics()
         self._api_metrics: Dict[str, APIMetrics] = defaultdict(APIMetrics)
         self._system_metrics = SystemMetrics()
+        self._cache_metrics = CacheMetrics()
         self._error_logs: List[Dict[str, Any]] = []
         self._max_error_logs = 1000  # Keep last 1000 errors
         
@@ -119,6 +130,25 @@ class MetricsService:
             metrics.tokens_sent += tokens_sent
             metrics.tokens_received += tokens_received
             metrics.estimated_cost_usd += estimated_cost_usd
+    
+    def record_cache_operation(self, operation: str, success: bool = True):
+        """Record cache operation metrics."""
+        with self._lock:
+            if operation == "hit":
+                self._cache_metrics.hits += 1
+            elif operation == "miss":
+                self._cache_metrics.misses += 1
+            elif operation == "set":
+                self._cache_metrics.sets += 1
+            elif operation == "delete":
+                self._cache_metrics.deletes += 1
+            elif operation == "error":
+                self._cache_metrics.errors += 1
+            
+            # Update hit rate
+            total_requests = self._cache_metrics.hits + self._cache_metrics.misses
+            if total_requests > 0:
+                self._cache_metrics.hit_rate = (self._cache_metrics.hits / total_requests) * 100
     
     def record_system_request(self, success: bool, processing_time_ms: float):
         """Record a system-level request."""
@@ -236,6 +266,15 @@ class MetricsService:
                     "uptime_hours": (datetime.now(timezone.utc) - self._system_metrics.last_reset).total_seconds() / 3600,
                     "last_reset": self._system_metrics.last_reset.isoformat()
                 },
+                "cache": {
+                    "hits": self._cache_metrics.hits,
+                    "misses": self._cache_metrics.misses,
+                    "sets": self._cache_metrics.sets,
+                    "deletes": self._cache_metrics.deletes,
+                    "errors": self._cache_metrics.errors,
+                    "hit_rate": self._cache_metrics.hit_rate,
+                    "total_requests": self._cache_metrics.hits + self._cache_metrics.misses
+                },
                 "errors": {
                     "total_errors": len(self._error_logs),
                     "recent_errors": self._error_logs[-10:] if self._error_logs else []
@@ -248,6 +287,7 @@ class MetricsService:
             self._processing_metrics = ProcessingMetrics()
             self._api_metrics.clear()
             self._system_metrics = SystemMetrics()
+            self._cache_metrics = CacheMetrics()
             self._error_logs.clear()
             logger.info("Metrics reset successfully")
 

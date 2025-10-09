@@ -22,6 +22,7 @@ import {
 import CategoryChart from "@/components/CategoryChart";
 import DataTable from "@/components/DataTable";
 import InsightsPanel from "@/components/InsightsPanel";
+import CacheDataPanel from "@/components/CacheDataPanel";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 
@@ -369,11 +370,20 @@ export default function AnalyzePage() {
                             />
                         </motion.div>
 
+                        {/* Cache Data Section */}
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 1.0 }}
+                        >
+                            <CacheDataPanel />
+                        </motion.div>
+
                         {/* Data Table Section */}
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.9 }}
+                            transition={{ delay: 1.1 }}
                         >
                             <Card className="bg-white/80 backdrop-blur-xl shadow-lg border-0">
                                 <CardHeader>
@@ -401,7 +411,7 @@ export default function AnalyzePage() {
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 1.0 }}
+                            transition={{ delay: 1.2 }}
                             className="flex justify-center gap-4"
                         >
                             <Button

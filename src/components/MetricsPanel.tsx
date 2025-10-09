@@ -56,6 +56,15 @@ interface MetricsData {
         uptime_hours: number;
         last_reset: string;
     };
+    cache: {
+        hits: number;
+        misses: number;
+        sets: number;
+        deletes: number;
+        errors: number;
+        hit_rate: number;
+        total_requests: number;
+    };
     errors: {
         total_errors: number;
         recent_errors: Array<{
@@ -401,7 +410,104 @@ export default function MetricsPanel() {
                 </Card>
             </motion.div>
 
-            {/* System Metrics */}
+            {/* Cache Metrics */}
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.25 }}
+            >
+                <Card className="bg-white/80 backdrop-blur-xl shadow-lg border-0">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-indigo-700">
+                            <Database className="w-5 h-5" />
+                            Redis Cache Performance
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+                                <CheckCircle className="w-6 h-6 text-green-600 mx-auto mb-2" />
+                                <div className="text-2xl font-bold text-green-800">
+                                    {metrics.cache.hits.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-green-600">Cache Hits</div>
+                            </div>
+
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
+                                <AlertCircle className="w-6 h-6 text-orange-600 mx-auto mb-2" />
+                                <div className="text-2xl font-bold text-orange-800">
+                                    {metrics.cache.misses.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-orange-600">Cache Misses</div>
+                            </div>
+
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+                                <TrendingUp className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                                <div className="text-2xl font-bold text-blue-800">
+                                    {metrics.cache.hit_rate.toFixed(1)}%
+                                </div>
+                                <div className="text-sm text-blue-600">Hit Rate</div>
+                            </div>
+
+                            <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 text-center">
+                                <Activity className="w-6 h-6 text-purple-600 mx-auto mb-2" />
+                                <div className="text-2xl font-bold text-purple-800">
+                                    {metrics.cache.sets.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-purple-600">Cache Sets</div>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
+                                <div className="text-lg font-bold text-gray-800">
+                                    {metrics.cache.total_requests.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-gray-600">Total Cache Requests</div>
+                            </div>
+
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
+                                <div className="text-lg font-bold text-gray-800">
+                                    {metrics.cache.deletes.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-gray-600">Cache Deletes</div>
+                            </div>
+
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
+                                <div className="text-lg font-bold text-gray-800">
+                                    {metrics.cache.errors.toLocaleString()}
+                                </div>
+                                <div className="text-sm text-gray-600">Cache Errors</div>
+                            </div>
+                        </div>
+
+                        {/* Cache Performance Indicator */}
+                        <div className="mt-6 p-4 bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-lg">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h4 className="font-semibold text-gray-800">Cache Performance</h4>
+                                    <p className="text-sm text-gray-600">
+                                        {metrics.cache.hit_rate >= 80
+                                            ? "Excellent cache performance - most requests served from cache"
+                                            : metrics.cache.hit_rate >= 60
+                                                ? "Good cache performance - majority of requests served from cache"
+                                                : metrics.cache.hit_rate >= 40
+                                                    ? "Moderate cache performance - some requests served from cache"
+                                                    : "Low cache performance - most requests require LLM processing"
+                                        }
+                                    </p>
+                                </div>
+                                <div className="text-right">
+                                    <div className="text-2xl font-bold text-green-800">
+                                        {metrics.cache.hit_rate.toFixed(1)}%
+                                    </div>
+                                    <div className="text-sm text-green-600">Hit Rate</div>
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </motion.div>
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
