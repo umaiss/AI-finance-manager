@@ -242,8 +242,8 @@ export default function MetricsPanel() {
                                 <div>
                                     <h3 className="font-semibold text-lg">System Health: {health.status.toUpperCase()}</h3>
                                     <p className="text-sm opacity-80">
-                                        Success Rate: {health.success_rate.toFixed(1)}% •
-                                        Uptime: {health.uptime_hours.toFixed(1)}h •
+                                        Success Rate: {health?.success_rate?.toFixed(1)}% •
+                                        Uptime: {health?.uptime_hours?.toFixed(1)}h •
                                         Requests: {health.total_requests}
                                     </p>
                                 </div>
