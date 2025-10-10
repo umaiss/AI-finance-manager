@@ -282,7 +282,7 @@ export default function UploadPage() {
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-4">
-                                    <DataTable rows={rows.slice(0, 10)} />
+                                    <DataTable rows={rows} />
 
                                     {rows.length > 10 && (
                                         <p className="text-sm text-gray-500 text-center">
